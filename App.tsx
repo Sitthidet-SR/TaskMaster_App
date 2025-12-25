@@ -7,24 +7,32 @@ import { TaskInput } from './components/TaskInput';
 import { TaskList } from './components/TaskList';
 import { FilterBar } from './components/FilterBar';
 import { Statistics } from './components/Statistics';
-import { LanguageProvider } from './contexts/LanguageContext';
+import { LanguageProvider, useLanguage } from './contexts/LanguageContext';
 import { saveTasks, loadTasks } from './utils/storage';
 import {
   requestNotificationPermissions,
   scheduleTaskNotification,
 } from './utils/notifications';
+import {
+  initSounds,
+  playAddSound,
+  playCompleteSound,
+  playDeleteSound,
+} from './utils/sounds';
 
 function AppContent() {
+  const { language } = useLanguage();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [filter, setFilter] = useState<FilterType>('all');
   const [showStats, setShowStats] = useState(false);
 
-  // Load tasks and request notification permissions on app start
+  // Load tasks, request notification permissions, and init sounds on app start
   useEffect(() => {
     const initialize = async () => {
       await requestNotificationPermissions();
+      await initSounds();
       const savedTasks = await loadTasks();
       setTasks(savedTasks);
       setIsLoading(false);
@@ -72,26 +80,32 @@ function AppContent() {
     };
 
     if (dueDate) {
-      const notificationId = await scheduleTaskNotification(newTask);
+      const notificationId = await scheduleTaskNotification(newTask, language);
       if (notificationId) {
         newTask.notificationId = notificationId;
       }
     }
 
     setTasks((prev) => [newTask, ...prev]);
+    playAddSound();
   };
 
   // Toggle task completion
   const handleToggle = (id: string) => {
+    const task = tasks.find((t) => t.id === id);
+    if (task && !task.completed) {
+      playCompleteSound();
+    }
     setTasks((prev) =>
-      prev.map((task) =>
-        task.id === id ? { ...task, completed: !task.completed } : task
+      prev.map((t) =>
+        t.id === id ? { ...t, completed: !t.completed } : t
       )
     );
   };
 
   // Delete task
   const handleDelete = (id: string) => {
+    playDeleteSound();
     setTasks((prev) => prev.filter((task) => task.id !== id));
   };
 

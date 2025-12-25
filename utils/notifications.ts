@@ -1,5 +1,18 @@
 import * as Notifications from 'expo-notifications';
 import { Task } from '../types';
+import { Language } from '../constants/translations';
+
+// Notification messages
+const notificationMessages = {
+    th: {
+        title: '⏰ ถึงเวลาแล้ว!',
+        body: (taskTitle: string) => `"${taskTitle}" ครบกำหนดแล้ว!`,
+    },
+    en: {
+        title: '⏰ Time is up!',
+        body: (taskTitle: string) => `"${taskTitle}" is due now!`,
+    },
+};
 
 // Configure notification behavior
 Notifications.setNotificationHandler({
@@ -25,27 +38,31 @@ export const requestNotificationPermissions = async (): Promise<boolean> => {
     return finalStatus === 'granted';
 };
 
-// Schedule a notification for a task
-export const scheduleTaskNotification = async (task: Task): Promise<string | null> => {
+// Schedule a notification for a task - AT EXACT DUE TIME
+export const scheduleTaskNotification = async (
+    task: Task,
+    language: Language = 'th'
+): Promise<string | null> => {
     if (!task.dueDate) return null;
 
     const dueDate = new Date(task.dueDate);
     const now = new Date();
 
-    // Don't schedule if due date is in the past
-    if (dueDate <= now) return null;
+    const triggerTime = new Date(dueDate.getTime());
 
-    // Schedule notification 1 hour before due date
-    const notificationTime = new Date(dueDate.getTime() - 60 * 60 * 1000);
+    // Don't schedule if due date is in the past or too close (less than 10 seconds)
+    if (triggerTime.getTime() - now.getTime() < 10000) {
+        console.log('Due date too close or in the past, skipping notification');
+        return null;
+    }
 
-    // If notification time is in the past, schedule for 1 minute from now
-    const triggerTime = notificationTime > now ? notificationTime : new Date(now.getTime() + 60 * 1000);
+    const messages = notificationMessages[language];
 
     try {
         const notificationId = await Notifications.scheduleNotificationAsync({
             content: {
-                title: '⏰ Task Reminder',
-                body: `"${task.title}" is due soon!`,
+                title: messages.title,
+                body: messages.body(task.title),
                 data: { taskId: task.id },
                 sound: true,
             },
@@ -55,6 +72,7 @@ export const scheduleTaskNotification = async (task: Task): Promise<string | nul
             },
         });
 
+        console.log(`Notification scheduled for: ${triggerTime.toLocaleString()}`);
         return notificationId;
     } catch (error) {
         console.error('Error scheduling notification:', error);

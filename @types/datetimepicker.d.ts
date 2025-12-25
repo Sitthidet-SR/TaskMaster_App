@@ -17,6 +17,7 @@ declare module '@react-native-community/datetimepicker' {
         minimumDate?: Date;
         maximumDate?: Date;
         style?: ViewStyle;
+        is24Hour?: boolean;
     }
 
     export default class DateTimePicker extends Component<DateTimePickerProps> { }

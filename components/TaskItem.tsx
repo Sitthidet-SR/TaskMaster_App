@@ -67,16 +67,25 @@ export const TaskItem: React.FC<TaskItemProps> = ({
         );
     };
 
-    // Format due date
+    // Format due date with time
     const formatDueDate = (date: Date) => {
         const d = new Date(date);
         const today = new Date();
         const tomorrow = new Date(today);
         tomorrow.setDate(tomorrow.getDate() + 1);
 
-        if (d.toDateString() === today.toDateString()) return t.today;
-        if (d.toDateString() === tomorrow.toDateString()) return t.tomorrow;
-        return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+        const timeStr = d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', hour12: false });
+
+        let dateStr = '';
+        if (d.toDateString() === today.toDateString()) {
+            dateStr = t.today;
+        } else if (d.toDateString() === tomorrow.toDateString()) {
+            dateStr = t.tomorrow;
+        } else {
+            dateStr = d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short' });
+        }
+
+        return `${dateStr} ${timeStr}`;
     };
 
     const isOverdue = task.dueDate && new Date(task.dueDate) < new Date() && !task.completed;

@@ -17,7 +17,8 @@ interface DatePickerProps {
 
 export const DatePicker: React.FC<DatePickerProps> = ({ value, onChange }) => {
     const { t, language } = useLanguage();
-    const [showPicker, setShowPicker] = useState(false);
+    const [showDatePicker, setShowDatePicker] = useState(false);
+    const [showTimePicker, setShowTimePicker] = useState(false);
     const [tempDate, setTempDate] = useState(value || new Date());
 
     const formatDate = (date: Date) => {
@@ -31,15 +32,28 @@ export const DatePicker: React.FC<DatePickerProps> = ({ value, onChange }) => {
         return date.toLocaleDateString(language === 'th' ? 'th-TH' : 'en-US', {
             day: 'numeric',
             month: 'short',
-            year: 'numeric',
         });
     };
 
-    const handleChange = (event: any, selectedDate?: Date) => {
+    const formatTime = (date: Date) => {
+        return date.toLocaleTimeString(language === 'th' ? 'th-TH' : 'en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+        });
+    };
+
+    // Android: Date picker change
+    const handleDateChange = (event: any, selectedDate?: Date) => {
         if (Platform.OS === 'android') {
-            setShowPicker(false);
+            setShowDatePicker(false);
             if (event.type === 'set' && selectedDate) {
-                onChange(selectedDate);
+                // Keep existing time, update date
+                const newDate = new Date(selectedDate);
+                if (value) {
+                    newDate.setHours(value.getHours(), value.getMinutes());
+                }
+                onChange(newDate);
             }
         } else {
             if (selectedDate) {
@@ -48,23 +62,45 @@ export const DatePicker: React.FC<DatePickerProps> = ({ value, onChange }) => {
         }
     };
 
+    // Android: Time picker change
+    const handleTimeChange = (event: any, selectedTime?: Date) => {
+        if (Platform.OS === 'android') {
+            setShowTimePicker(false);
+            if (event.type === 'set' && selectedTime && value) {
+                const newDate = new Date(value);
+                newDate.setHours(selectedTime.getHours(), selectedTime.getMinutes());
+                onChange(newDate);
+            }
+        } else {
+            if (selectedTime) {
+                setTempDate(selectedTime);
+            }
+        }
+    };
+
     const handleConfirm = () => {
         onChange(tempDate);
-        setShowPicker(false);
+        setShowDatePicker(false);
+        setShowTimePicker(false);
     };
 
     const handleClear = () => {
         onChange(undefined);
-        setShowPicker(false);
+        setShowDatePicker(false);
+        setShowTimePicker(false);
     };
 
     return (
         <View style={styles.container}>
             <Text style={styles.label}>{t.dueDate}</Text>
             <View style={styles.row}>
+                {/* Date Button */}
                 <TouchableOpacity
                     style={[styles.dateButton, value && styles.dateButtonActive]}
-                    onPress={() => setShowPicker(true)}
+                    onPress={() => {
+                        setTempDate(value || new Date());
+                        setShowDatePicker(true);
+                    }}
                 >
                     <Text style={styles.dateIcon}>📅</Text>
                     <Text style={[styles.dateText, value && styles.dateTextActive]}>
@@ -72,6 +108,23 @@ export const DatePicker: React.FC<DatePickerProps> = ({ value, onChange }) => {
                     </Text>
                 </TouchableOpacity>
 
+                {/* Time Button (only show if date is set) */}
+                {value && (
+                    <TouchableOpacity
+                        style={[styles.timeButton, styles.dateButtonActive]}
+                        onPress={() => {
+                            setTempDate(value);
+                            setShowTimePicker(true);
+                        }}
+                    >
+                        <Text style={styles.dateIcon}>⏰</Text>
+                        <Text style={[styles.dateText, styles.dateTextActive]}>
+                            {formatTime(value)}
+                        </Text>
+                    </TouchableOpacity>
+                )}
+
+                {/* Clear Button */}
                 {value && (
                     <TouchableOpacity style={styles.clearButton} onPress={handleClear}>
                         <Text style={styles.clearText}>✕</Text>
@@ -79,24 +132,35 @@ export const DatePicker: React.FC<DatePickerProps> = ({ value, onChange }) => {
                 )}
             </View>
 
-            {/* Android picker */}
-            {showPicker && Platform.OS === 'android' && (
+            {/* Android Date Picker */}
+            {showDatePicker && Platform.OS === 'android' && (
                 <DateTimePicker
                     value={tempDate}
                     mode="date"
                     display="default"
-                    onChange={handleChange}
+                    onChange={handleDateChange}
                     minimumDate={new Date()}
                 />
             )}
 
-            {/* iOS picker in modal */}
+            {/* Android Time Picker */}
+            {showTimePicker && Platform.OS === 'android' && (
+                <DateTimePicker
+                    value={tempDate}
+                    mode="time"
+                    display="default"
+                    onChange={handleTimeChange}
+                    is24Hour={true}
+                />
+            )}
+
+            {/* iOS Date Picker Modal */}
             {Platform.OS === 'ios' && (
-                <Modal visible={showPicker} transparent animationType="slide">
+                <Modal visible={showDatePicker} transparent animationType="slide">
                     <View style={styles.modalOverlay}>
                         <View style={styles.modalContent}>
                             <View style={styles.modalHeader}>
-                                <TouchableOpacity onPress={() => setShowPicker(false)}>
+                                <TouchableOpacity onPress={() => setShowDatePicker(false)}>
                                     <Text style={styles.modalCancel}>{t.cancel}</Text>
                                 </TouchableOpacity>
                                 <TouchableOpacity onPress={handleConfirm}>
@@ -107,8 +171,33 @@ export const DatePicker: React.FC<DatePickerProps> = ({ value, onChange }) => {
                                 value={tempDate}
                                 mode="date"
                                 display="spinner"
-                                onChange={handleChange}
+                                onChange={handleDateChange}
                                 minimumDate={new Date()}
+                                style={styles.iosPicker}
+                            />
+                        </View>
+                    </View>
+                </Modal>
+            )}
+
+            {/* iOS Time Picker Modal */}
+            {Platform.OS === 'ios' && (
+                <Modal visible={showTimePicker} transparent animationType="slide">
+                    <View style={styles.modalOverlay}>
+                        <View style={styles.modalContent}>
+                            <View style={styles.modalHeader}>
+                                <TouchableOpacity onPress={() => setShowTimePicker(false)}>
+                                    <Text style={styles.modalCancel}>{t.cancel}</Text>
+                                </TouchableOpacity>
+                                <TouchableOpacity onPress={handleConfirm}>
+                                    <Text style={styles.modalDone}>OK</Text>
+                                </TouchableOpacity>
+                            </View>
+                            <DateTimePicker
+                                value={tempDate}
+                                mode="time"
+                                display="spinner"
+                                onChange={handleTimeChange}
                                 style={styles.iosPicker}
                             />
                         </View>
@@ -144,6 +233,15 @@ const styles = StyleSheet.create({
         borderRadius: 10,
         backgroundColor: '#F3F4F6',
         gap: 8,
+    },
+    timeButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        borderRadius: 10,
+        backgroundColor: '#F3F4F6',
+        gap: 6,
     },
     dateButtonActive: {
         backgroundColor: '#EEF2FF',
